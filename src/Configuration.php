@@ -1,6 +1,6 @@
 <?php
 /**
- * Volcanus libraries for PHP
+ * Volcanus libraries for PHP 8.3~
  *
  * @copyright k-holy <k.holy74@gmail.com>
  * @license The MIT License (MIT)
@@ -70,33 +70,13 @@ class Configuration implements \ArrayAccess, \IteratorAggregate, \Countable
      */
     public static function createFromJson(string $json, int $executeCallable = self::NOT_EXECUTE_CALLABLE): static
     {
-        $attributes = json_decode($json, true);
-        if ($attributes === null) {
-            $message = 'Unknown error.';
-            if (function_exists('json_last_error_msg')) {
-                $message = json_last_error_msg();
-            } else {
-                switch (json_last_error()) {
-                    case JSON_ERROR_DEPTH:
-                        $message = 'Maximum stack depth exceeded.';
-                        break;
-                    case JSON_ERROR_STATE_MISMATCH:
-                        $message = 'Underflow or the modes mismatch.';
-                        break;
-                    case JSON_ERROR_CTRL_CHAR:
-                        $message = 'Unexpected control character found.';
-                        break;
-                    case JSON_ERROR_SYNTAX:
-                        $message = 'Syntax error, malformed JSON.';
-                        break;
-                    case JSON_ERROR_UTF8:
-                        $message = 'Malformed UTF-8 characters, possibly incorrectly encoded.';
-                        break;
-                    default:
-                        break;
-                }
-            }
-            throw new \InvalidArgumentException(sprintf('JSON parse error: %s', $message));
+        try {
+            $attributes = json_decode($json, true, 512, \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            throw new \InvalidArgumentException(sprintf('JSON parse error: %s', $e->getMessage()), 0, $e);
+        }
+        if (!is_array($attributes)) {
+            throw new \InvalidArgumentException('JSON parse error: The JSON must be an object or an array.');
         }
         return new static($attributes, $executeCallable);
     }
@@ -209,7 +189,10 @@ class Configuration implements \ArrayAccess, \IteratorAggregate, \Countable
      */
     public function offsetExists(mixed $offset): bool
     {
-        return $this->__isset($offset);
+        if (!is_string($offset) && !is_int($offset)) {
+            return false;
+        }
+        return $this->__isset((string)$offset);
     }
 
     /**
@@ -220,7 +203,7 @@ class Configuration implements \ArrayAccess, \IteratorAggregate, \Countable
      */
     public function offsetGet(mixed $offset): mixed
     {
-        return $this->__get($offset);
+        return $this->__get($this->validateOffset($offset));
     }
 
     /**
@@ -231,7 +214,7 @@ class Configuration implements \ArrayAccess, \IteratorAggregate, \Countable
      */
     public function offsetSet(mixed $offset, mixed $value): void
     {
-        $this->__set($offset, $value);
+        $this->__set($this->validateOffset($offset), $value);
     }
 
     /**
@@ -241,7 +224,10 @@ class Configuration implements \ArrayAccess, \IteratorAggregate, \Countable
      */
     public function offsetUnset(mixed $offset): void
     {
-        $this->__unset($offset);
+        if (!is_string($offset) && !is_int($offset)) {
+            return;
+        }
+        $this->__unset((string)$offset);
     }
 
     /**
@@ -305,6 +291,23 @@ class Configuration implements \ArrayAccess, \IteratorAggregate, \Countable
         }
         ksort($values);
         return $values;
+    }
+
+    /**
+     * 配列アクセスのキーを検証し、属性名として返します。
+     *
+     * @param mixed $offset
+     * @return string
+     * @throws \InvalidArgumentException キーが文字列または整数ではない場合
+     */
+    private function validateOffset(mixed $offset): string
+    {
+        if (!is_string($offset) && !is_int($offset)) {
+            throw new \InvalidArgumentException(
+                sprintf('The attribute name must be a string, %s given.', get_debug_type($offset))
+            );
+        }
+        return (string)$offset;
     }
 
 }

@@ -1,6 +1,6 @@
 <?php
 /**
- * Volcanus libraries for PHP
+ * Volcanus libraries for PHP 8.3~
  *
  * @copyright k-holy <k.holy74@gmail.com>
  * @license The MIT License (MIT)
@@ -82,6 +82,53 @@ JSON
 }
 JSON
         );
+    }
+
+    public function testCreateFromJsonRaiseExceptionWhenJsonIsNull()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        Configuration::createFromJson('null');
+    }
+
+    public function testCreateFromJsonRaiseExceptionWhenJsonIsScalar()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        Configuration::createFromJson('"foo"');
+    }
+
+    public function testCreateFromJsonEmptyArray()
+    {
+        $config = Configuration::createFromJson('[]');
+        $this->assertCount(0, $config);
+    }
+
+    public function testOffsetExistsReturnFalseWhenOffsetIsNotStringOrInt()
+    {
+        $config = new Configuration(['foo' => true]);
+        $this->assertFalse(isset($config[null]));
+        $this->assertFalse(isset($config[1.5]));
+    }
+
+    public function testOffsetGetByIntOffset()
+    {
+        $config = new Configuration(['A', 'B']);
+        $this->assertTrue(isset($config[1]));
+        $this->assertEquals('B', $config[1]);
+    }
+
+    public function testRaiseExceptionWhenGetAttributeByNullOffset()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $config = new Configuration(['foo' => true]);
+        /** @noinspection PhpUnusedLocalVariableInspection */
+        $value = $config[null];
+    }
+
+    public function testRaiseExceptionWhenAppendAttribute()
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $config = new Configuration(['foo' => true]);
+        $config[] = false;
     }
 
     public function testDefineAttribute()
