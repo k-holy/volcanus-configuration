@@ -1,6 +1,6 @@
 <?php
 /**
- * Volcanus libraries for PHP
+ * Volcanus libraries for PHP 8.3~
  *
  * @copyright k-holy <k.holy74@gmail.com>
  * @license The MIT License (MIT)
@@ -9,18 +9,24 @@ require_once __DIR__ . '/../bootstrap.php';
 
 use Volcanus\Configuration\Configuration;
 
-assert_options(ASSERT_ACTIVE, 1);
-assert_options(ASSERT_WARNING, 0);
-assert_options(ASSERT_CALLBACK, function ($file, $line) {
-    echo '<pre>' . htmlspecialchars(sprintf("Assertion Failed: at %s[%d]\n", $file, $line)) . '</pre>';
-});
+/**
+ * 結果が偽の場合に失敗箇所を表示する
+ * (assert_options() は PHP 8.3 で非推奨、assert() は zend.assertions の設定に依存するため使用しない)
+ */
+function check(bool $result): void
+{
+    if (!$result) {
+        $caller = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0];
+        echo '<pre>' . htmlspecialchars(sprintf("Assertion Failed: at %s[%d]\n", $caller['file'], $caller['line'])) . '</pre>';
+    }
+}
 
 
 $config = new Configuration();
 
 echo '<p>define()メソッドで項目を定義</p>';
 $config->define('foo');
-assert($config->foo === null);
+check($config->foo === null);
 
 try {
     $config->bar = true;
@@ -31,12 +37,12 @@ try {
 
 echo '<p>define()メソッドでは項目の初期値も定義できる</p>';
 $config->define('bar', true);
-assert($config->bar);
+check($config->bar);
 
 
 echo '<p>定義された項目は値を変更できる</p>';
 $config->bar = false;
-assert($config->bar === false);
+check($config->bar === false);
 
 
 try {
@@ -51,7 +57,7 @@ $config = new Configuration([
     'foo' => null,
     'bar' => true,
 ]);
-assert($config->foo === null);
+check($config->foo === null);
 
 
 echo '<p>プロパティアクセス、配列アクセスのどちらも実装済み</p>';
@@ -61,8 +67,8 @@ $config = new Configuration([
 ]);
 $config['foo'] = true;
 $config->bar = false;
-assert($config['foo'] === $config->foo);
-assert($config['bar'] === $config->bar);
+check($config['foo'] === $config->foo);
+check($config['bar'] === $config->bar);
 
 
 echo '<p>クロージャを値にして設定値を動的に※オプション</p>';
@@ -72,11 +78,11 @@ $config = new Configuration([
         return $config['foo'] * 2;
     },
 ], Configuration::EXECUTE_CALLABLE);
-assert($config['bar'] === 0);
+check($config['bar'] === 0);
 $config['foo'] = 1;
-assert($config['bar'] === 2);
+check($config['bar'] === 2);
 $config['foo'] = 5;
-assert($config['bar'] === 10);
+check($config['bar'] === 10);
 
 
 echo '<p>Countable,Traversableも実装済み</p>';
@@ -84,15 +90,15 @@ $config = new Configuration([
     'foo' => false,
     'bar' => true,
 ]);
-assert(count($config) === 2);
+check(count($config) === 2);
 
 foreach ($config as $name => $value) {
     switch ($name) {
         case 'foo':
-            assert($value === false);
+            check($value === false);
             break;
         case 'bar':
-            assert($value === true);
+            check($value === true);
             break;
     }
 }
@@ -107,37 +113,37 @@ $config = new Configuration([
     ]),
 ]);
 
-assert('A' === $config['array']['a']);
-assert('B' === $config['array']['b']);
-assert('C' === $config['array']['c']);
-assert('A' === $config['object']['a']['a']['a']);
-assert('B' === $config['object']['a']['a']['b']);
-assert('A' === $config['object']['a']['a']['c']['a']);
-assert('B' === $config['object']['a']['a']['c']['b']);
-assert('C' === $config['object']['a']['a']['c']['c']);
-assert('A' === $config->array->a);
-assert('B' === $config->array->b);
-assert('C' === $config->array->c);
-assert('A' === $config->object->a->a->a);
-assert('B' === $config->object->a->a->b);
-assert('A' === $config->object->a->a->c->a);
-assert('B' === $config->object->a->a->c->b);
-assert('C' === $config->object->a->a->c->c);
+check('A' === $config['array']['a']);
+check('B' === $config['array']['b']);
+check('C' === $config['array']['c']);
+check('A' === $config['object']['a']['a']['a']);
+check('B' === $config['object']['a']['a']['b']);
+check('A' === $config['object']['a']['a']['c']['a']);
+check('B' === $config['object']['a']['a']['c']['b']);
+check('C' === $config['object']['a']['a']['c']['c']);
+check('A' === $config->array->a);
+check('B' === $config->array->b);
+check('C' === $config->array->c);
+check('A' === $config->object->a->a->a);
+check('B' === $config->object->a->a->b);
+check('A' === $config->object->a->a->c->a);
+check('B' === $config->object->a->a->c->b);
+check('C' === $config->object->a->a->c->c);
 
 echo '<p>実体はオブジェクトなので、純粋な配列への変換はtoArray()メソッドで</p>';
 $array = $config->toArray();
-assert('A' === $config['array']['a']);
-assert('B' === $config['array']['b']);
-assert('C' === $config['array']['c']);
-assert('A' === $config['object']['a']['a']['a']);
-assert('B' === $config['object']['a']['a']['b']);
-assert('A' === $config['object']['a']['a']['c']['a']);
-assert('B' === $config['object']['a']['a']['c']['b']);
-assert('C' === $config['object']['a']['a']['c']['c']);
-assert(is_array($array));
-assert(is_array($array['array']));
-assert(is_array($array['object']));
-assert(is_array($array['object']['a']));
+check('A' === $config['array']['a']);
+check('B' === $config['array']['b']);
+check('C' === $config['array']['c']);
+check('A' === $config['object']['a']['a']['a']);
+check('B' === $config['object']['a']['a']['b']);
+check('A' === $config['object']['a']['a']['c']['a']);
+check('B' === $config['object']['a']['a']['c']['b']);
+check('C' === $config['object']['a']['a']['c']['c']);
+check(is_array($array));
+check(is_array($array['array']));
+check(is_array($array['object']));
+check(is_array($array['object']['a']));
 
 echo '<p>JSON文字列から生成</p>';
 $config = Configuration::createFromJson(<<<'JSON'
@@ -153,13 +159,13 @@ $config = Configuration::createFromJson(<<<'JSON'
 }
 JSON
 );
-assert($config['foo'] === true);
-assert($config['bar'] === false);
-assert('A' === $config['arr'][0]);
-assert('B' === $config['arr'][1]);
-assert('C' === $config['arr'][2]);
-assert('A' === $config['dict']['a']);
-assert('B' === $config['dict']['b']);
-assert('C' === $config['dict']['c']);
+check($config['foo'] === true);
+check($config['bar'] === false);
+check('A' === $config['arr'][0]);
+check('B' === $config['arr'][1]);
+check('C' === $config['arr'][2]);
+check('A' === $config['dict']['a']);
+check('B' === $config['dict']['b']);
+check('C' === $config['dict']['c']);
 
 highlight_file(__FILE__);

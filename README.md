@@ -200,4 +200,4 @@ assert(false === isset($config->foo));
 
 ## 対応環境
 
-* PHP 8.1以降
+* PHP 8.3以降（8.3 / 8.4 / 8.5 で動作確認）
