@@ -3,25 +3,35 @@
 [![Latest Stable Version](https://poser.pugx.org/volcanus/configuration/v/stable.png)](https://packagist.org/packages/volcanus/configuration)
 [![Continuous Integration](https://github.com/k-holy/volcanus-configuration/actions/workflows/ci.yml/badge.svg)](https://github.com/k-holy/volcanus-configuration/actions/workflows/ci.yml)
 
+設定値を保持するための配列風クラスを提供するPHPクラスライブラリです。
+定義済みの項目だけを配列アクセス・プロパティアクセスで読み書きでき、配列やTraversableの値は再帰的にラップされます。
+
 ## 使い方
+
+以下は [tests/web/index.php](tests/web/index.php) の内容です（PHPの組み込みサーバー等で実行すると動作を確認できます）。
 
 ```php
 <?php
 use Volcanus\Configuration\Configuration;
 
-assert_options(ASSERT_ACTIVE, 1);
-assert_options(ASSERT_WARNING, 0);
-assert_options(ASSERT_CALLBACK, function ($file, $line) {
-    echo '<pre>' . htmlspecialchars(sprintf("Assertion Failed: at %s[%d]\n", $file, $line)) . '</pre>';
-});
+/**
+ * 結果が偽の場合に失敗箇所を表示する
+ * (assert_options() は PHP 8.3 で非推奨、assert() は zend.assertions の設定に依存するため使用しない)
+ */
+function check(bool $result): void
+{
+    if (!$result) {
+        $caller = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0];
+        echo '<pre>' . htmlspecialchars(sprintf("Assertion Failed: at %s[%d]\n", $caller['file'], $caller['line'])) . '</pre>';
+    }
+}
 
 
 $config = new Configuration();
 
-
 echo '<p>define()メソッドで項目を定義</p>';
 $config->define('foo');
-assert($config->foo === null);
+check($config->foo === null);
 
 try {
     $config->bar = true;
@@ -32,12 +42,12 @@ try {
 
 echo '<p>define()メソッドでは項目の初期値も定義できる</p>';
 $config->define('bar', true);
-assert($config->bar);
+check($config->bar);
 
 
 echo '<p>定義された項目は値を変更できる</p>';
 $config->bar = false;
-assert($config->bar === false);
+check($config->bar === false);
 
 
 try {
@@ -52,7 +62,7 @@ $config = new Configuration([
     'foo' => null,
     'bar' => true,
 ]);
-assert($config->foo === null);
+check($config->foo === null);
 
 
 echo '<p>プロパティアクセス、配列アクセスのどちらも実装済み</p>';
@@ -62,83 +72,83 @@ $config = new Configuration([
 ]);
 $config['foo'] = true;
 $config->bar = false;
-assert($config['foo'] === $config->foo);
-assert($config['bar'] === $config->bar);
+check($config['foo'] === $config->foo);
+check($config['bar'] === $config->bar);
 
 
 echo '<p>クロージャを値にして設定値を動的に※オプション</p>';
 $config = new Configuration([
     'foo' => 0,
-    'bar' => function($config) {
+    'bar' => function ($config) {
         return $config['foo'] * 2;
     },
 ], Configuration::EXECUTE_CALLABLE);
-assert($config['bar'] === 0);
+check($config['bar'] === 0);
 $config['foo'] = 1;
-assert($config['bar'] === 2);
+check($config['bar'] === 2);
 $config['foo'] = 5;
-assert($config['bar'] === 10);
+check($config['bar'] === 10);
 
 
-echo '<p>Traversable(IteratorAggregate), Countableも実装済み</p>';
+echo '<p>Countable,Traversableも実装済み</p>';
 $config = new Configuration([
     'foo' => false,
     'bar' => true,
 ]);
+check(count($config) === 2);
+
 foreach ($config as $name => $value) {
     switch ($name) {
-    case 'foo':
-        assert($value === false);
-        break;
-    case 'bar':
-        assert($value === true);
-        break;
+        case 'foo':
+            check($value === false);
+            break;
+        case 'bar':
+            check($value === true);
+            break;
     }
 }
-assert(count($config) === 2);
 
 echo '<p>再帰的に配列アクセス・プロパティアクセス</p>';
 $config = new Configuration([
     'array' => ['a' => 'A', 'b' => 'B', 'c' => 'C'],
     'object' => new \ArrayObject([
         'a' => new \ArrayObject([
-            'a' => ['a' => 'A', 'b' => 'B', 'c' => ['a' => 'A', 'b' => 'B', 'c'=> 'C']],
+            'a' => ['a' => 'A', 'b' => 'B', 'c' => ['a' => 'A', 'b' => 'B', 'c' => 'C']],
         ]),
     ]),
 ]);
 
-assert('A' === $config['array']['a']);
-assert('B' === $config['array']['b']);
-assert('C' === $config['array']['c']);
-assert('A' === $config['object']['a']['a']['a']);
-assert('B' === $config['object']['a']['a']['b']);
-assert('A' === $config['object']['a']['a']['c']['a']);
-assert('B' === $config['object']['a']['a']['c']['b']);
-assert('C' === $config['object']['a']['a']['c']['c']);
-assert('A' === $config->array->a);
-assert('B' === $config->array->b);
-assert('C' === $config->array->c);
-assert('A' === $config->object->a->a->a);
-assert('B' === $config->object->a->a->b);
-assert('A' === $config->object->a->a->c->a);
-assert('B' === $config->object->a->a->c->b);
-assert('C' === $config->object->a->a->c->c);
+check('A' === $config['array']['a']);
+check('B' === $config['array']['b']);
+check('C' === $config['array']['c']);
+check('A' === $config['object']['a']['a']['a']);
+check('B' === $config['object']['a']['a']['b']);
+check('A' === $config['object']['a']['a']['c']['a']);
+check('B' === $config['object']['a']['a']['c']['b']);
+check('C' === $config['object']['a']['a']['c']['c']);
+check('A' === $config->array->a);
+check('B' === $config->array->b);
+check('C' === $config->array->c);
+check('A' === $config->object->a->a->a);
+check('B' === $config->object->a->a->b);
+check('A' === $config->object->a->a->c->a);
+check('B' === $config->object->a->a->c->b);
+check('C' === $config->object->a->a->c->c);
 
 echo '<p>実体はオブジェクトなので、純粋な配列への変換はtoArray()メソッドで</p>';
 $array = $config->toArray();
-assert('A' === $config['array']['a']);
-assert('B' === $config['array']['b']);
-assert('C' === $config['array']['c']);
-assert('A' === $config['object']['a']['a']['a']);
-assert('B' === $config['object']['a']['a']['b']);
-assert('A' === $config['object']['a']['a']['c']['a']);
-assert('B' === $config['object']['a']['a']['c']['b']);
-assert('C' === $config['object']['a']['a']['c']['c']);
-assert(is_array($array));
-assert(is_array($array['array']));
-assert(is_array($array['object']));
-assert(is_array($array['object']['a']));
-
+check('A' === $config['array']['a']);
+check('B' === $config['array']['b']);
+check('C' === $config['array']['c']);
+check('A' === $config['object']['a']['a']['a']);
+check('B' === $config['object']['a']['a']['b']);
+check('A' === $config['object']['a']['a']['c']['a']);
+check('B' === $config['object']['a']['a']['c']['b']);
+check('C' === $config['object']['a']['a']['c']['c']);
+check(is_array($array));
+check(is_array($array['array']));
+check(is_array($array['object']));
+check(is_array($array['object']['a']));
 
 echo '<p>JSON文字列から生成</p>';
 $config = Configuration::createFromJson(<<<'JSON'
@@ -154,48 +164,35 @@ $config = Configuration::createFromJson(<<<'JSON'
 }
 JSON
 );
-assert($config['foo'] === true);
-assert($config['bar'] === false);
-assert('A' === $config['arr'][0]);
-assert('B' === $config['arr'][1]);
-assert('C' === $config['arr'][2]);
-assert('A' === $config['dict']['a']);
-assert('B' === $config['dict']['b']);
-assert('C' === $config['dict']['c']);
+check($config['foo'] === true);
+check($config['bar'] === false);
+check('A' === $config['arr'][0]);
+check('B' === $config['arr'][1]);
+check('C' === $config['arr'][2]);
+check('A' === $config['dict']['a']);
+check('B' === $config['dict']['b']);
+check('C' === $config['dict']['c']);
 
-echo '<p>offsetExists() の実装による未定義キーへの isset()</p>';
-$config = new Configuration([
-    'foo' => false,
-    'bar' => null,
-]);
-assert(true === isset($config['foo']));
-assert(false === isset($config['bar']));
-assert(false === isset($config['baz']));
+echo '<p>JSON文字列が不正な場合、またはオブジェクト・配列以外の場合は InvalidArgumentException</p>';
+foreach (['{', 'null', '"foo"'] as $json) {
+    try {
+        Configuration::createFromJson($json);
+        check(false);
+    } catch (\InvalidArgumentException $e) {
+        check(true);
+    }
+}
 
-echo '<p>__isset() の実装による未定義プロパティへの isset()</p>';
-$config = new Configuration([
-    'foo' => false,
-    'bar' => null,
-]);
-assert(true === isset($config->foo));
-assert(false === isset($config->bar));
-assert(false === isset($config->baz));
-
-echo '<p>offsetUnset() の実装による配列アクセスでの unset()</p>';
-$config = new Configuration([
-    'foo' => false,
-]);
-assert(true === isset($config['foo']));
-unset($config['foo']);
-assert(false === isset($config['foo']));
-
-echo '<p>__unset() の実装によるプロパティアクセスでの unset()</p>';
-$config = new Configuration([
-    'foo' => false,
-]);
-assert(true === isset($config->foo));
-unset($config->foo);
-assert(false === isset($config->foo));
+echo '<p>配列アクセスのキーは文字列または整数のみ、それ以外のキーへの isset() は false</p>';
+$config = new Configuration(['A', 'B']);
+check('B' === $config[1]);
+check(false === isset($config[null]));
+try {
+    $config[] = 'C';
+    check(false);
+} catch (\InvalidArgumentException $e) {
+    check(true);
+}
 ```
 
 ## 対応環境

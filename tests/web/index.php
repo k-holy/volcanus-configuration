@@ -168,4 +168,25 @@ check('A' === $config['dict']['a']);
 check('B' === $config['dict']['b']);
 check('C' === $config['dict']['c']);
 
+echo '<p>JSON文字列が不正な場合、またはオブジェクト・配列以外の場合は InvalidArgumentException</p>';
+foreach (['{', 'null', '"foo"'] as $json) {
+    try {
+        Configuration::createFromJson($json);
+        check(false);
+    } catch (\InvalidArgumentException $e) {
+        check(true);
+    }
+}
+
+echo '<p>配列アクセスのキーは文字列または整数のみ、それ以外のキーへの isset() は false</p>';
+$config = new Configuration(['A', 'B']);
+check('B' === $config[1]);
+check(false === isset($config[null]));
+try {
+    $config[] = 'C';
+    check(false);
+} catch (\InvalidArgumentException $e) {
+    check(true);
+}
+
 highlight_file(__FILE__);
